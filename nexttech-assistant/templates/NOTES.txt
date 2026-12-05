@@ -1,0 +1,3 @@
+Installed {{ include "nexttech-assistant.fullname" . }}.
+Check the API: kubectl port-forward svc/{{ include "nexttech-assistant.fullname" . }}-api {{ .Values.api.port }}:{{ .Values.api.port }}
+Then open http://localhost:{{ .Values.api.port }}/api/v1/health

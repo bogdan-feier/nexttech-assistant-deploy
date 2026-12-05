@@ -1,0 +1,222 @@
+nameOverride: ""
+fullnameOverride: ""
+
+serviceAccount:
+  create: true
+  automount: false
+  annotations: {}
+  name: ""
+
+httpRoute:
+  gatewayName: assistant
+  apiRequestTimeout: 600s
+
+api:
+  replicaCount: 1
+  progressDeadlineSeconds: 1800
+  image:
+    repository: nexttech-assistant-svc
+    tag: "0.1.0"
+    pullPolicy: IfNotPresent
+  port: 8088
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    fsGroup: 10001
+    fsGroupChangePolicy: OnRootMismatch
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+  startupProbe:
+    httpGet:
+      path: /api/v1/health
+      port: http
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 90
+  readinessProbe:
+    httpGet:
+      path: /api/v1/health
+      port: http
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+  livenessProbe:
+    httpGet:
+      path: /api/v1/health
+      port: http
+    periodSeconds: 30
+    timeoutSeconds: 5
+    failureThreshold: 3
+  resources:
+    requests:
+      cpu: "1"
+      memory: 3Gi
+    limits:
+      memory: 6Gi
+  storage:
+    documents: 5Gi
+    models: 10Gi
+  volumes:
+    - name: documents
+      persistentVolumeClaim:
+        claimName: assistant-documents
+    - name: models
+      persistentVolumeClaim:
+        claimName: assistant-models
+  volumeMounts:
+    - name: documents
+      mountPath: /app/documents
+    - name: models
+      mountPath: /opt/models
+
+  config:
+    # App
+    LOGGING__LEVEL: INFO
+    RUN__HOST: "0.0.0.0"            
+    RUN__PORT: "8088"
+
+    # Database
+    DATABASE__USER: assistant
+    DATABASE__NAME: assistant
+
+    # Microsoft SSO
+    SSO__ENABLED: "true"
+    SSO__TENANT_ID: a820b9ef-33e5-4903-9f11-96a06a3fcb95
+    SSO__CLIENT_ID: 6e6aaf73-d2a2-4381-b78f-0cd7d2610e26
+    SSO__REDIRECT_URI: http://localhost/auth/sso/oauth2/code/   # prod: https://<domain>/auth/sso/oauth2/code/
+
+    # Cookies
+    COOKIES__ACCESS__SECURE: "false"
+    COOKIES__ACCESS__MAX_AGE: "900"
+    COOKIES__REFRESH__SECURE: "false"
+    COOKIES__REFRESH__MAX_AGE: "2592000"
+    COOKIES__REFRESH__PATH: /api/v1
+    COOKIES__SSO_FLOW__SECURE: "false"
+    COOKIES__SSO_FLOW__MAX_AGE: "600"
+    COOKIES__SSO_FLOW__PATH: /api/v1/auth/sso
+
+    # Vector store
+    VECTOR_STORE__PROVIDER: qdrant
+    VECTOR_STORE__URL: http://qdrant:6333  
+    VECTOR_STORE__COLLECTION_NAME: assistant_documents
+    VECTOR_STORE__TIMEOUT_SECONDS: "120"
+
+    # Embeddings
+    EMBEDDINGS__PROVIDER: fastembed
+    EMBEDDINGS__MODEL_NAME: sentence-transformers/paraphrase-multilingual-mpnet-base-v2
+    EMBEDDINGS__SIZE: "768"
+    EMBEDDINGS__DISTANCE: Cosine
+    EMBEDDINGS__BATCH_SIZE: "256"
+
+    # LLM
+    LLM__PROVIDER: ollama
+    LLM__MODEL_NAME: qwen3:8b
+    LLM__BASE_URL: http://host.docker.internal:11434   
+    LLM__TEMPERATURE: "0"
+    LLM__MAX_TOKENS: "8192"
+    LLM__TIMEOUT_SECONDS: "300"
+
+    # Documents and ingestion
+    DOCUMENTS__ROOT_DIRECTORY: /app/documents       
+    DOCUMENTS__ALLOWED_EXTENSIONS: '[".pdf", ".docx", ".md"]'  
+    DOCUMENTS__MAX_FILE_SIZE_BYTES: "20971520"
+    PARSER__OCR_ENABLED: "false"
+    PARSER__TABLE_STRUCTURE_ENABLED: "true"
+    PERSONAL_DATA__DETECTION_THRESHOLD: "0.3"
+    CHUNKING__CHUNK_SIZE: "1000"
+    CHUNKING__CHUNK_OVERLAP: "150"
+
+    # Worker
+    WORKER__SCHEDULER__FOLDER_SCAN_CRON: "0 2 * * *"
+    WORKER__SCHEDULER__CV_SCAN_CRON: "0 3 * * *"
+    WORKER__FOLDER_TO_SCAN: /app/documents          # same folder as DOCUMENTS__ROOT_DIRECTORY
+
+    # CV
+    CV__STALENESS_PERIOD_DAYS: "180"
+    CV__REMINDER_ABANDONMENT_PERIOD_DAYS: "30"
+    CV__REMINDER_LINK_VALIDITY_DAYS: "7"
+
+    # Email
+    SMTP__HOST: mailpit                 
+    SMTP__PORT: "1025"
+    SMTP__USERNAME: ""
+    SMTP__FROM_ADDRESS: no-reply@nexttech.local
+    SMTP__USE_STARTTLS: "false"
+    SMTP__TIMEOUT_SECONDS: "10"
+    EMAIL__TEMPLATE_DIR_PATH: integrations/email/templates
+    EMAIL__TXT_BODY_FILENAME: cv_reminder.body.txt
+    EMAIL__TXT_SUBJECT_FILENAME: cv_reminder.subject.txt
+    EMAIL__HTML_TEMPLATE_NAME: cv_reminder.html
+    EMAIL__APP_NAME: Nexttech Assistant
+    FRONTEND__BASE_URL: http://localhost   
+
+    # Agents
+    ORCHESTRATOR_AGENT__MAX_RECURSION_LIMIT: "10"
+    KNOWLEDGE_AGENT__MAX_RECURSION_LIMIT: "20"
+    KNOWLEDGE_AGENT__TOP_K: "6"
+    KNOWLEDGE_AGENT__SIMILARITY_SCORE: "0.65"
+    KNOWLEDGE_AGENT__NEIGHBOUR_WINDOW: "5"
+    TICKET_AGENT__TICKETING_SERVICE_URL: http://localhost:9999  
+    TICKET_AGENT__TICKETING_SERVICE_TOPIC_ID: "1"
+
+    # Optional integrations
+    LANGFUSE__ENABLED: "false"
+    ATS__ENABLED: "false"
+
+    # Model downloads
+    HF_HUB_DISABLE_XET: "1"
+
+  secrets:
+    DATABASE__URL: ""
+
+
+migration:
+  backoffLimit: 1                 
+  activeDeadlineSeconds: 600      
+  resources:
+    requests:
+      cpu: 250m
+      memory: 512Mi
+    limits:
+      memory: 1Gi
+  secrets:
+    INITIAL_ADMIN_EMAIL: ""
+    INITIAL_ADMIN_FULL_NAME: ""
+    INITIAL_ADMIN_PASSWORD: ""
+
+ui:
+  replicaCount: 1
+  image:
+    repository: nexttech-assistant-ui
+    tag: "0.1.0"
+    pullPolicy: IfNotPresent
+  port: 8080
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 101
+    seccompProfile:
+      type: RuntimeDefault
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities:
+      drop:
+        - ALL
+  
+  probe:
+    httpGet:
+      path: /
+      port: http
+    periodSeconds: 10
+  resources:
+    requests:
+      cpu: 50m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+  
+  

@@ -1,0 +1,18 @@
+{{- range $name, $size := .Values.api.storage }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: assistant-{{ $name }}
+  labels:
+    {{- include "nexttech-assistant.labels" $ | nindent 4 }}
+    app.kubernetes.io/component: api
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ $size }}
+{{- end }}
