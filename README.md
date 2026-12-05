@@ -166,7 +166,7 @@ The Entra app registration must list `http://localhost/auth/sso/oauth2/code/` un
 
 ## Deploying a change
 
-Build the image with a new tag, load it, set the tag in `values.yaml` (`api.image.tag` or `ui.image.tag`), then:
+The images are tagged with the chart's `appVersion` (in `Chart.yaml`). To release a new version of both, raise `appVersion`, build and load both images with that tag, then upgrade. To change only one image, set its own tag in `values.yaml` instead (`api.image.tag` or `ui.image.tag`), which overrides `appVersion`.
 
 ```bash
 helm upgrade assistant nexttech-assistant -f values-kind-secrets.yaml --timeout 30m --wait
