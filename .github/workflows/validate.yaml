@@ -7,7 +7,7 @@ on:
 
 env:
   CI_SECRETS: >-
-    --set api.secrets.DATABASE_URL=postgresql+asyncpg://ci:ci@db:5432/ci
+    --set api.secrets.DATABASE__URL=postgresql+asyncpg://ci:ci@db:5432/ci
     --set migration.secrets.INITIAL_ADMIN_EMAIL=ci@example.com
     --set migration.secrets.INITIAL_ADMIN_FULL_NAME=ci
     --set migration.secrets.INITIAL_ADMIN_PASSWORD=ci
