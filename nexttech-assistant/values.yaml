@@ -177,7 +177,8 @@ api:
 
 migration:
   backoffLimit: 1                 
-  activeDeadlineSeconds: 600      
+  activeDeadlineSeconds: 600  
+  ttlSecondsAfterFinished: 300    
   resources:
     requests:
       cpu: 250m
