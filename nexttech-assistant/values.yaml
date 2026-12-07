@@ -7,6 +7,10 @@ serviceAccount:
   annotations: {}
   name: ""
 
+netowrkPolicy:
+  enabled: true
+  gatewayNamespace: envoy-gateway-system
+
 httpRoute:
   gatewayName: assistant
   apiRequestTimeout: 600s

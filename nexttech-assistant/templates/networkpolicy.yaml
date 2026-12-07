@@ -1,0 +1,56 @@
+{{- if .Values.netowrkPolicy.enabled }}
+
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "nexttech-assistant.fullname" . }}-api
+  labels:
+    {{- include "nexttech-assistant.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "nexttech-assistant.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: api
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.netowrkPolicy.gatewayNamespace }}
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: {{ .Values.httpRoute.gatewayName }}
+      ports:
+        - port: {{ .Values.api.port }}
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "nexttech-assistant.fullname" . }}-ui
+  labels:
+    {{- include "nexttech-assistant.labels" . | nindent 4 }}
+    app.kubernetes.io/component: ui
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "nexttech-assistant.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: ui
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.netowrkPolicy.gatewayNamespace }}
+          podSelector:
+            matchLabels:
+              gateway.envoyproxy.io/owning-gateway-name: {{ .Values.httpRoute.gatewayName }}
+      ports:
+        - port: {{ .Values.ui.port }}
+          protocol: TCP
+{{- end }}
+
+

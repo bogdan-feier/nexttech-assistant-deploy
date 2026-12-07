@@ -1,0 +1,65 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: assistant-db
+  namespace: default
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: assistant-db
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: nexttech-assistant
+              app.kubernetes.io/instance: assistant
+            matchExpressions:
+              - key: app.kubernetes.io/component
+                operator: In
+                values: [api, migrate]
+      ports:
+        - port: 5432
+          protocol: TCP
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata-name: cnpg-system
+      ports:
+        - port: 8000
+          protocol: TCP
+    - from:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: assistant-db
+      ports:
+        - port: 5432
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: qdrant
+  namespace: default
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: qdrant
+      app.kubernetes.io/instance: qdrant
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: nexttech-assistant
+              app.kubernetes.io/instance: assistant
+              app.kubernetes.io/component: api
+      ports:
+        - port: 6333
+          protocol: TCP
+
+
+
+            
