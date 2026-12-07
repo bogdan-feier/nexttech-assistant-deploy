@@ -4,7 +4,7 @@ metadata:
   name: assistant-db
 spec:
   instances: 1
-  imageName: ghcr.io/cloudnative-pg/postgresql:16
+  imageName: ghcr.io/cloudnative-pg/postgresql:16.15
   storage:
     size: 5Gi
   bootstrap:
