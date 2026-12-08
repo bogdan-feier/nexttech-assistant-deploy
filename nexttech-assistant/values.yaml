@@ -20,7 +20,7 @@ api:
   progressDeadlineSeconds: 1800
   image:
     repository: nexttech-assistant-svc
-    tag: ""  
+    tag: ""
     pullPolicy: IfNotPresent
   port: 8088
   podSecurityContext:
@@ -32,6 +32,7 @@ api:
       type: RuntimeDefault
   securityContext:
     allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
     capabilities:
       drop:
         - ALL
@@ -72,16 +73,20 @@ api:
     - name: models
       persistentVolumeClaim:
         claimName: assistant-models
+    - name: tmp
+      emptyDir: {}
   volumeMounts:
     - name: documents
       mountPath: /app/documents
     - name: models
       mountPath: /opt/models
+    - name: tmp
+      mountPath: /tmp
 
   config:
     # App
     LOGGING__LEVEL: INFO
-    RUN__HOST: "0.0.0.0"            
+    RUN__HOST: "0.0.0.0"
     RUN__PORT: "8088"
 
     # Database
@@ -106,7 +111,7 @@ api:
 
     # Vector store
     VECTOR_STORE__PROVIDER: qdrant
-    VECTOR_STORE__URL: http://qdrant:6333  
+    VECTOR_STORE__URL: http://qdrant:6333
     VECTOR_STORE__COLLECTION_NAME: assistant_documents
     VECTOR_STORE__TIMEOUT_SECONDS: "120"
 
@@ -120,14 +125,14 @@ api:
     # LLM
     LLM__PROVIDER: ollama
     LLM__MODEL_NAME: qwen3:8b
-    LLM__BASE_URL: http://host.docker.internal:11434   
+    LLM__BASE_URL: http://host.docker.internal:11434
     LLM__TEMPERATURE: "0"
     LLM__MAX_TOKENS: "8192"
     LLM__TIMEOUT_SECONDS: "300"
 
     # Documents and ingestion
-    DOCUMENTS__ROOT_DIRECTORY: /app/documents       
-    DOCUMENTS__ALLOWED_EXTENSIONS: '[".pdf", ".docx", ".md"]'  
+    DOCUMENTS__ROOT_DIRECTORY: /app/documents
+    DOCUMENTS__ALLOWED_EXTENSIONS: '[".pdf", ".docx", ".md"]'
     DOCUMENTS__MAX_FILE_SIZE_BYTES: "20971520"
     PARSER__OCR_ENABLED: "false"
     PARSER__TABLE_STRUCTURE_ENABLED: "true"
@@ -138,7 +143,7 @@ api:
     # Worker
     WORKER__SCHEDULER__FOLDER_SCAN_CRON: "0 2 * * *"
     WORKER__SCHEDULER__CV_SCAN_CRON: "0 3 * * *"
-    WORKER__FOLDER_TO_SCAN: /app/documents          
+    WORKER__FOLDER_TO_SCAN: /app/documents
 
     # CV
     CV__STALENESS_PERIOD_DAYS: "180"
@@ -146,7 +151,7 @@ api:
     CV__REMINDER_LINK_VALIDITY_DAYS: "7"
 
     # Email
-    SMTP__HOST: mailpit                 
+    SMTP__HOST: mailpit
     SMTP__PORT: "1025"
     SMTP__USERNAME: ""
     SMTP__FROM_ADDRESS: no-reply@nexttech.local
@@ -157,7 +162,7 @@ api:
     EMAIL__TXT_SUBJECT_FILENAME: cv_reminder.subject.txt
     EMAIL__HTML_TEMPLATE_NAME: cv_reminder.html
     EMAIL__APP_NAME: Nexttech Assistant
-    FRONTEND__BASE_URL: http://localhost   
+    FRONTEND__BASE_URL: http://localhost
 
     # Agents
     ORCHESTRATOR_AGENT__MAX_RECURSION_LIMIT: "10"
@@ -165,7 +170,7 @@ api:
     KNOWLEDGE_AGENT__TOP_K: "6"
     KNOWLEDGE_AGENT__SIMILARITY_SCORE: "0.65"
     KNOWLEDGE_AGENT__NEIGHBOUR_WINDOW: "5"
-    TICKET_AGENT__TICKETING_SERVICE_URL: http://localhost:9999  
+    TICKET_AGENT__TICKETING_SERVICE_URL: http://localhost:9999
     TICKET_AGENT__TICKETING_SERVICE_TOPIC_ID: "1"
 
     # Optional integrations
@@ -180,9 +185,9 @@ api:
 
 
 migration:
-  backoffLimit: 1                 
-  activeDeadlineSeconds: 600  
-  ttlSecondsAfterFinished: 300    
+  backoffLimit: 1
+  activeDeadlineSeconds: 600
+  ttlSecondsAfterFinished: 300
   resources:
     requests:
       cpu: 250m
@@ -198,7 +203,7 @@ ui:
   replicaCount: 1
   image:
     repository: nexttech-assistant-ui
-    tag: ""  
+    tag: ""
     pullPolicy: IfNotPresent
   port: 8080
   podSecurityContext:
@@ -208,10 +213,10 @@ ui:
       type: RuntimeDefault
   securityContext:
     allowPrivilegeEscalation: false
+    readOnlyRootFilesystem: true
     capabilities:
       drop:
         - ALL
-  
   probe:
     httpGet:
       path: /
@@ -223,5 +228,9 @@ ui:
       memory: 32Mi
     limits:
       memory: 128Mi
-  
-  
+  volumes:
+    - name: tmp
+      emptyDir: {}
+  volumeMounts:
+    - name: tmp
+      mountPath: /tmp

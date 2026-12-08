@@ -1,2 +1,4 @@
 # Secret values for helm install
 values-*-secrets.yaml
+
+rendered/
