@@ -20,15 +20,27 @@ jobs:
       - uses: actions/checkout@v7
 
       - uses: azure/setup-helm@v5
-      
+
       - name: Install kubeconform
         run: curl -sSL https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz | sudo tar xz -C /usr/local/bin kubeconform
+
+      - name: Lint YAML
+        run: yamllint --strict .
 
       - name: Lint the chart
         run: helm lint nexttech-assistant $CI_SECRETS
 
+      - name: Render the chart
+        run: mkdir rendered && helm template ci nexttech-assistant $CI_SECRETS > rendered/chart.yaml
+
       - name: Validate the rendered chart
-        run: helm template ci nexttech-assistant $CI_SECRETS | kubeconform -strict -summary -schema-location default -schema-location "$CRD_SCHEMAS"
+        run: kubeconform -strict -summary -schema-location default -schema-location "$CRD_SCHEMAS" rendered/
 
       - name: Validate infra
         run: kubeconform -strict -summary -schema-location default -schema-location "$CRD_SCHEMAS" infra/
+
+      - name: Check Kubernetes best practices
+        uses: stackrox/kube-linter-action@v1.0.7
+        with:
+          directory: rendered
+          config: .kube-linter.yaml

@@ -1,0 +1,11 @@
+extends: default
+
+ignore: |
+  nexttech-assistant/templates/
+  rendered/
+
+rules:
+  document-start: disable
+  line-length: disable
+  truthy:
+    check-keys: false
