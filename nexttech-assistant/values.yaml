@@ -7,7 +7,7 @@ serviceAccount:
   annotations: {}
   name: ""
 
-netowrkPolicy:
+networkPolicy:
   enabled: true
   gatewayNamespace: envoy-gateway-system
 
