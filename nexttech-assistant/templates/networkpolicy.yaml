@@ -52,5 +52,3 @@ spec:
         - port: {{ .Values.ui.port }}
           protocol: TCP
 {{- end }}
-
-
