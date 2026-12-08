@@ -1,0 +1,66 @@
+repositories:
+  - name: cnpg
+    url: https://cloudnative-pg.github.io/charts
+  - name: qdrant
+    url: https://qdrant.github.io/qdrant-helm
+  - name: mailpit
+    url: https://jouve.github.io/charts
+  - name: envoyproxy
+    url: docker.io/envoyproxy
+    oci: true
+
+helmDefaults:
+  wait: true
+  waitForJobs: true
+  timeout: 900
+
+releases:
+  - name: cnpg
+    namespace: cnpg-system
+    chart: cnpg/cloudnative-pg
+    version: 0.29.2
+    labels:
+      tier: platform
+
+  - name: eg
+    namespace: envoy-gateway-system
+    chart: envoyproxy/gateway-helm
+    version: v1.10.0
+    labels:
+      tier: platform
+
+  - name: qdrant
+    namespace: default
+    chart: qdrant/qdrant
+    version: 1.20.3
+    labels:
+      tier: platform
+    values:
+      - image:
+          tag: v1.19.0
+
+  - name: mailpit
+    namespace: default
+    chart: mailpit/mailpit
+    version: 0.39.2
+    labels:
+      tier: platform
+
+  - name: assistant
+    namespace: default
+    chart: ./nexttech-assistant
+    labels:
+      tier: app
+    values:
+      - api:
+          secrets:
+            DATABASE__URL: "postgresql+asyncpg://assistant:{{ requiredEnv "DB_PASSWORD" }}@assistant-db-rw:5432/assistant"
+            DATABASE__PASSWORD: {{ requiredEnv "DB_PASSWORD" | quote }}
+            JWT__SECRET_KEY: {{ requiredEnv "JWT_SECRET_KEY" | quote }}
+            SSO__CLIENT_SECRET: {{ requiredEnv "SSO_CLIENT_SECRET" | quote }}
+            TICKET_AGENT__TICKETING_SERVICE_API_KEY: {{ env "TICKETING_API_KEY" | default "placeholder" | quote }}
+        migration:
+          secrets:
+            INITIAL_ADMIN_EMAIL: {{ requiredEnv "ADMIN_EMAIL" | quote }}
+            INITIAL_ADMIN_FULL_NAME: {{ requiredEnv "ADMIN_FULL_NAME" | quote }}
+            INITIAL_ADMIN_PASSWORD: {{ requiredEnv "ADMIN_PASSWORD" | quote }}
