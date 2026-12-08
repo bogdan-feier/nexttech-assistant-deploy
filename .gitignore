@@ -2,3 +2,5 @@
 values-*-secrets.yaml
 
 rendered/
+
+.env

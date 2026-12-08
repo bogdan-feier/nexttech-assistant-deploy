@@ -151,8 +151,8 @@ api:
     CV__REMINDER_LINK_VALIDITY_DAYS: "7"
 
     # Email
-    SMTP__HOST: mailpit
-    SMTP__PORT: "1025"
+    SMTP__HOST: mailpit-smtp
+    SMTP__PORT: "25"
     SMTP__USERNAME: ""
     SMTP__FROM_ADDRESS: no-reply@nexttech.local
     SMTP__USE_STARTTLS: "false"
