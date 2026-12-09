@@ -59,3 +59,26 @@ spec:
       ports:
         - port: 6333
           protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: mailpit
+  namespace: default
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: mailpit
+      app.kubernetes.io/instance: mailpit
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: nexttech-assistant
+              app.kubernetes.io/instance: assistant
+              app.kubernetes.io/component: api
+      ports:
+        - port: 1025
+          protocol: TCP
