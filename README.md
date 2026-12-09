@@ -15,6 +15,8 @@ cp .env.example .env   # fill it in
 make up
 ```
 
+On a new cluster the API's first start downloads its AI models, so `make up` can take 15–20 minutes. Later starts reuse them.
+
 Open http://localhost. Mailpit's inbox: `kubectl port-forward svc/mailpit-http 8025:80`, then http://localhost:8025.
 
 `make diff` shows what `make up` would change.
