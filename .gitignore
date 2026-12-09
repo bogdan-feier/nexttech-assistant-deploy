@@ -1,3 +1,5 @@
 rendered/
 
 .env
+
+.vscode/
