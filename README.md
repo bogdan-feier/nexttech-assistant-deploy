@@ -4,9 +4,9 @@ Runs the NextTech Assistant on a local kind cluster.
 
 ## Prerequisites
 
-- Docker, kind, kubectl, helm, helmfile (`helmfile init` once)
-- Ollama on the host with `qwen3:8b` pulled
-- The app images built locally: `nexttech-assistant-svc:0.1.0`, `nexttech-assistant-ui:0.1.0`
+- Docker (Docker Desktop or Colima), kind v0.33.0, kubectl, helm, helmfile (`helmfile init` once)
+- Ollama on the host with `qwen3:8b` pulled; the app reaches it at `host.docker.internal:11434`
+- The app images built locally, tagged with `appVersion` from `nexttech-assistant/Chart.yaml`: `nexttech-assistant-svc`, `nexttech-assistant-ui`
 
 ## Start
 
@@ -16,6 +16,17 @@ make up
 ```
 
 Open http://localhost. Mailpit's inbox: `kubectl port-forward svc/mailpit-http 8025:80`, then http://localhost:8025.
+
+`make diff` shows what `make up` would change.
+
+## After a restart
+
+If Docker was stopped (for example, after a reboot), start it and the cluster again:
+
+```bash
+colima start                           # Colima only; Docker Desktop starts by itself
+docker start nexttech-control-plane
+```
 
 ## Stop
 
