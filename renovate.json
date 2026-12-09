@@ -16,6 +16,15 @@
       "matchStrings": ["yannh/kubeconform/releases/download/(?<currentValue>v[^/]+)/"],
       "depNameTemplate": "yannh/kubeconform",
       "datasourceTemplate": "github-releases"
+    },
+    {
+      "customType": "regex",
+      "description": "helmfile release downloaded in CI",
+      "managerFilePatterns": ["/^\\.github/workflows/.+\\.ya?ml$/"],
+      "matchStrings": ["HELMFILE_VERSION:\\s*(?<currentValue>\\S+)"],
+      "depNameTemplate": "helmfile/helmfile",
+      "datasourceTemplate": "github-releases",
+      "extractVersionTemplate": "^v(?<version>.*)$"
     }
   ],
   "packageRules": [
@@ -24,6 +33,11 @@
       "matchPackageNames": ["ghcr.io/cloudnative-pg/postgresql"],
       "matchUpdateTypes": ["major"],
       "enabled": false
+    },
+    {
+      "description": "Keep Qdrant on the version nexttech-assistant-svc runs in docker-compose",
+      "matchPackageNames": ["qdrant"],
+      "allowedVersions": "<1.20.0"
     }
   ]
 }
