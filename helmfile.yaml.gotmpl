@@ -42,6 +42,12 @@ releases:
     version: 0.39.2
     labels:
       tier: platform
+    values:
+      - extraEnvVars:
+          - name: MP_SMTP_AUTH_ACCEPT_ANY
+            value: "true"
+          - name: MP_SMTP_AUTH_ALLOW_INSECURE
+            value: "true"
 
   - name: assistant
     namespace: default
