@@ -1,7 +1,8 @@
 CLUSTER := nexttech
-IMAGES := nexttech-assistant-svc:0.1.0 nexttech-assistant-ui:0.1.0
+APP_VERSION := $(shell awk '/^appVersion:/ {gsub(/"/, "", $$2); print $$2}' nexttech-assistant/Chart.yaml)
+IMAGES := nexttech-assistant-svc:${APP_VERSION} nexttech-assistant-ui:${APP_VERSION}
 
-include .env
+-include .env
 export
 
 .PHONY: up down cluster platform infra images app diff
@@ -16,6 +17,7 @@ platform:
 	helmfile apply --selector tier=platform
 
 infra:
+	@test -n "$$DB_PASSWORD" || (echo "DB_PASSWORD is empty: cp .env.example .env and fill it in" && exit 1)
 	kubectl create secret generic assistant-db-app --type=kubernetes.io/basic-auth \
 		--from-literal=username=assistant --from-literal=password="$$DB_PASSWORD" \
 		--dry-run=client -o yaml | kubectl apply -f -

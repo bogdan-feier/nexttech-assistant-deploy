@@ -32,12 +32,9 @@ releases:
   - name: qdrant
     namespace: default
     chart: qdrant/qdrant
-    version: 1.20.3
+    version: 1.19.0   # matches qdrant/qdrant:v1.19.0 in nexttech-assistant-svc's docker-compose
     labels:
       tier: platform
-    values:
-      - image:
-          tag: v1.19.0
 
   - name: mailpit
     namespace: default
