@@ -42,7 +42,7 @@ api:
       port: http
     periodSeconds: 10
     timeoutSeconds: 5
-    failureThreshold: 90
+    failureThreshold: 180
   readinessProbe:
     httpGet:
       path: /api/v1/health
