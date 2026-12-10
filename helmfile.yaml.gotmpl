@@ -10,6 +10,8 @@ repositories:
     oci: true
   - name: prometheus-community
     url: https://prometheus-community.github.io/helm-charts
+  - name : grafana
+    url: https://grafana.github.io/helm-charts
 
 helmDefaults:
   wait: true
@@ -81,6 +83,12 @@ releases:
     values:
       - grafana:
           adminPassword: {{ requiredEnv "GRAFANA_ADMIN_PASSWORD" | quote }}
+          additionalDataSources:
+            - name: Loki
+              type: loki
+              uid: loki
+              url: http://loki.monitoring.svc:3100
+              access: proxy
         prometheus:
           prometheusSpec:
             serviceMonitorSelectorNilUsesHelmValues: false
@@ -94,3 +102,108 @@ releases:
           enabled: false
         kubeProxy:
           enabled: false
+
+  - name: loki
+    namespace: monitoring
+    chart: grafana/loki
+    version: 7.7.0
+    labels:
+      tier: observability
+    values:
+      - deploymentMode: SingleBinary
+        loki:
+          auth_enabled: false
+          commonConfig:
+            replication_factor: 1
+          storage:
+            type: filesystem
+          schemaConfig:
+            configs:
+              - from: "2024-04-01"
+                store: tsdb
+                object_store: filesystem
+                schema: v13
+                index:
+                  prefix: index_
+                  period: 24h
+          limitsConfig:
+            retention_period: 72h
+          compactor:
+            retention_enabled: true
+            delete_request_store: filesystem
+        singleBinary:
+          replicas: 1
+        read:
+          replicas: 0
+        write:
+          replicas: 0
+        backend:
+          replicas: 0
+        gateway:
+          enabled: false
+        chunksCache:
+          enabled: false
+        resultsCache:
+          enabled: false
+        lokiCanary:
+          enabled: false
+        test:
+          enabled: false
+  
+  - name: alloy
+    namespace: monitoring
+    chart: grafana/alloy
+    version: 1.16.1
+    labels:
+      tier: observability
+    values:
+      - controller:
+          type: deployment
+          replicas: 1
+        rbac:
+          rules:
+            - apiGroups: [""]
+              resources: ["pods", "pods/log", "namespaces"]
+              verbs: ["get", "list", "watch"]
+        alloy:
+          configMap:
+            content: |
+              // 1. Find every pod in the cluster
+              discovery.kubernetes "pods" {
+                role = "pod"
+              }
+
+              // 2. Turn Kubernetes info into Loki labels
+              discovery.relabel "pods" {
+                targets = discovery.kubernetes.pods.targets
+
+                rule {
+                  source_labels = ["__meta_kubernetes_namespace"]
+                  target_label  = "namespace"
+                }
+                rule {
+                  source_labels = ["__meta_kubernetes_pod_name"]
+                  target_label  = "pod"
+                }
+                rule {
+                  source_labels = ["__meta_kubernetes_pod_container_name"]
+                  target_label  = "container"
+                }
+                rule {
+                  source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+                  target_label  = "app"
+                }
+              }
+
+              // 3. Read those pods' logs through the Kubernetes API
+              loki.source.kubernetes "pods" {
+                targets    = discovery.relabel.pods.output
+                forward_to = [loki.write.default.receiver]
+              }
+
+              // 4. Send them to Loki
+              loki.write "default" {
+                endpoint {
+                  url = "http://loki.monitoring.svc:3100/loki/api/v1/push"
+                }
+              }
