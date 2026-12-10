@@ -21,6 +21,15 @@ Open http://localhost. Mailpit's inbox: `kubectl port-forward svc/mailpit-http 8
 
 `make diff` shows what `make up` would change.
 
+## Monitoring
+
+`make up` also installs Prometheus and Grafana (kube-prometheus-stack) in the `monitoring` namespace, which adds about 1 GB of memory. `make observability` installs or updates only them.
+
+- Grafana: `kubectl -n monitoring port-forward svc/monitoring-grafana 3000:80`, then http://localhost:3000, user `admin`, password `GRAFANA_ADMIN_PASSWORD` from `.env`. The CloudNativePG and Envoy / Overview dashboards cover the database and the gateway.
+- Prometheus: `kubectl -n monitoring port-forward svc/monitoring-kube-prometheus-prometheus 9090:9090`, then http://localhost:9090. Status → Targets shows what it scrapes.
+
+What it scrapes is in `infra/monitoring.yaml`. A new target in a namespace with network policies also needs a rule in `infra/network-policies.yaml` that lets the `monitoring` namespace in.
+
 ## After a restart
 
 If Docker was stopped (for example, after a reboot), start it and the cluster again:
