@@ -9,9 +9,9 @@ VECTOR_DISTANCE := $(shell awk '$$1 == "EMBEDDINGS__DISTANCE:" {print $$2}' next
 -include .env
 export
 
-.PHONY: up down cluster platform infra collection images app diff
+.PHONY: up down cluster platform observability infra collection images app diff
 
-up: cluster platform infra collection images app
+up: cluster platform observability infra collection images app
 
 cluster:
 	kind get clusters | grep -qx $(CLUSTER) || kind create cluster --name $(CLUSTER) --config kind-config.yaml
@@ -19,6 +19,9 @@ cluster:
 
 platform:
 	helmfile apply --selector tier=platform
+
+observability:
+	helmfile apply --selector tier=observability
 
 infra:
 	@test -n "$$DB_PASSWORD" || (echo "DB_PASSWORD is empty: cp .env.example .env and fill it in" && exit 1)
