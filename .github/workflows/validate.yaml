@@ -58,4 +58,5 @@ jobs:
           ADMIN_EMAIL: ci@example.com
           ADMIN_FULL_NAME: ci
           ADMIN_PASSWORD: ci
+          GRAFANA_ADMIN_PASSWORD: ci
         run: helmfile template > /dev/null

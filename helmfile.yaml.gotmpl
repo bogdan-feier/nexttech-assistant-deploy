@@ -8,6 +8,8 @@ repositories:
   - name: envoyproxy
     url: docker.io/envoyproxy
     oci: true
+  - name: prometheus-community
+    url: https://prometheus-community.github.io/helm-charts
 
 helmDefaults:
   wait: true
@@ -68,3 +70,27 @@ releases:
             INITIAL_ADMIN_EMAIL: {{ requiredEnv "ADMIN_EMAIL" | quote }}
             INITIAL_ADMIN_FULL_NAME: {{ requiredEnv "ADMIN_FULL_NAME" | quote }}
             INITIAL_ADMIN_PASSWORD: {{ requiredEnv "ADMIN_PASSWORD" | quote }}
+
+  - name: monitoring
+    namespace: monitoring
+    chart: prometheus-community/kube-prometheus-stack
+    version: 94.7.1
+    disableValidationOnInstall: true
+    labels:
+      tier: observability
+    values:
+      - grafana:
+          adminPassword: {{ requiredEnv "GRAFANA_ADMIN_PASSWORD" | quote }}
+        prometheus:
+          prometheusSpec:
+            serviceMonitorSelectorNilUsesHelmValues: false
+            podMonitorSelectorNilUsesHelmValues: false
+            retention: 3d
+        kubeControllerManager:
+          enabled: false
+        kubeScheduler:
+          enabled: false
+        kubeEtcd:
+          enabled: false
+        kubeProxy:
+          enabled: false
