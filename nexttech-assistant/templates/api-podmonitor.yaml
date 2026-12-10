@@ -1,0 +1,15 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ include "nexttech-assistant.fullname" . }}-api
+  labels:
+    {{- include "nexttech-assistant.labels" . | nindent 4 }}
+    app.kubernetes.io/component: api
+spec:
+  selector:
+    matchLabels:
+      {{- include "nexttech-assistant.selectorLabels" . | nindent 6 }}
+      app.kubernetes.io/component: api
+  podMetricsEndpoints:
+    - port: http
+      path: /metrics

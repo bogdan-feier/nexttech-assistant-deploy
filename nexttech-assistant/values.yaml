@@ -10,6 +10,7 @@ serviceAccount:
 networkPolicy:
   enabled: true
   gatewayNamespace: envoy-gateway-system
+  monitoringNamespace: monitoring
 
 httpRoute:
   gatewayName: assistant
