@@ -21,6 +21,11 @@ platform:
 	helmfile apply --selector tier=platform
 
 observability:
+	@test -n "$$SLACK_WEBHOOK_URL" || (echo "SLACK_WEBHOOK_URL is empty: add it to .env" && exit 1)
+	kubectl create namespace monitoring --dry-run=client -o yaml | kubectl apply -f -
+	kubectl -n monitoring create secret generic alertmanager-slack \
+		--from-literal=webhook-url="$$SLACK_WEBHOOK_URL" \
+		--dry-run=client -o yaml | kubectl apply -f -
 	helmfile apply --selector tier=observability
 
 infra:

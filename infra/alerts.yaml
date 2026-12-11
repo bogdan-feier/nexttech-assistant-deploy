@@ -1,0 +1,75 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: assistant-api
+  namespace: default
+spec:
+  groups:
+    - name: assistant-api
+      rules:
+        - alert: AssistantApiDown
+          expr: absent(up{job="default/assistant-nexttech-assistant-api"} == 1)
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: The Assistant API is down
+            description: Prometheus has not reached a healthy API pod for 5 minutes.
+        - alert: AssistantApiHighErrorRate
+          expr: |
+            sum(rate(http_requests_total{job="default/assistant-nexttech-assistant-api", route!~"/health|/metrics", status=~"5.."}[5m]))
+              / sum(rate(http_requests_total{job="default/assistant-nexttech-assistant-api", route!~"/health|/metrics"}[5m]))
+              > 0.05
+            and sum(increase(http_requests_total{job="default/assistant-nexttech-assistant-api", route!~"/health|/metrics"}[5m])) >= 10
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: More than 5% of API requests fail
+            description: '{{ $value | humanizePercentage }} of requests returned a 5xx over the last 5 minutes.'
+        - alert: AssistantChatSlow
+          expr: |
+            histogram_quantile(0.95, sum by (le) (rate(chat_turn_duration_seconds_bucket{outcome="SUCCESS"}[30m])))
+              > 60
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: Chat answers are slow
+            description: '95% of chat answers took up to {{ $value | humanizeDuration }} over the last 30 minutes.'
+        - alert: AssistantOutboxFailures
+          expr: sum by (type) (increase(outbox_work_attempts_total{result="FAILED"}[15m])) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: 'Background work of type {{ $labels.type }} is failing'
+            description: '{{ $value | humanize }} failed attempts in the last 15 minutes. Check the worker logs in Loki.'
+
+    - name: assistant-chat-slo
+      rules:
+        - record: assistant:chat_turn_error_ratio:rate5m
+          expr: sum(rate(chat_turns_total{outcome="ERROR"}[5m])) / sum(rate(chat_turns_total{outcome=~"SUCCESS|ERROR"}[5m]))
+        - record: assistant:chat_turn_error_ratio:rate30m
+          expr: sum(rate(chat_turns_total{outcome="ERROR"}[30m])) / sum(rate(chat_turns_total{outcome=~"SUCCESS|ERROR"}[30m]))
+        - record: assistant:chat_turn_error_ratio:rate1h
+          expr: sum(rate(chat_turns_total{outcome="ERROR"}[1h])) / sum(rate(chat_turns_total{outcome=~"SUCCESS|ERROR"}[1h]))
+        - record: assistant:chat_turn_error_ratio:rate6h
+          expr: sum(rate(chat_turns_total{outcome="ERROR"}[6h])) / sum(rate(chat_turns_total{outcome=~"SUCCESS|ERROR"}[6h]))
+        - alert: ChatErrorBudgetFastBurn
+          expr: |
+            assistant:chat_turn_error_ratio:rate1h > (14.4 * 0.01)
+            and assistant:chat_turn_error_ratio:rate5m > (14.4 * 0.01)
+          labels:
+            severity: critical
+          annotations:
+            summary: Chat answers are failing fast enough to use 2% of the monthly error budget in an hour
+            description: '{{ $value | humanizePercentage }} of chat turns failed in the last hour (the SLO allows 1%).'
+        - alert: ChatErrorBudgetSlowBurn
+          expr: |
+            assistant:chat_turn_error_ratio:rate6h > (6 * 0.01)
+            and assistant:chat_turn_error_ratio:rate30m > (6 * 0.01)
+          labels:
+            severity: warning
+          annotations:
+            summary: Chat answers are failing fast enough to use 5% of the monthly error budget in 6 hours
+            description: '{{ $value | humanizePercentage }} of chat turns failed in the last 6 hours (the SLO allows 1%).'
