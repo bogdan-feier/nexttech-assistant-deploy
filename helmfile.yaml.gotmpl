@@ -105,6 +105,8 @@ releases:
               url: http://tempo.monitoring.svc:3200
               access: proxy
               jsonData:
+                serviceMap:
+                  datasourceUid: prometheus
                 tracesToLogsV2:
                   datasourceUid: loki
                   filterByTraceID: true
@@ -121,6 +123,7 @@ releases:
             podMonitorSelectorNilUsesHelmValues: false
             ruleSelectorNilUsesHelmValues: false
             retention: 3d
+            enableRemoteWriteReceiver: true
             storageSpec:
               volumeClaimTemplate:
                 spec:
@@ -252,6 +255,18 @@ releases:
       - tempo:
           reportingEnabled: false
           retention: 72h
+          metricsGenerator:
+            enabled: true
+            remoteWriteUrl: http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090/api/v1/write
+            processor:
+              service_graphs:
+                peer_attributes: [peer.service, db.system, server.address]
+            storage:
+              path: /var/tempo/generator/wal
+          overrides:
+            defaults:
+              metrics_generator:
+                processors: [service-graphs, span-metrics]
         persistence:
           enabled: true
           size: 5Gi
