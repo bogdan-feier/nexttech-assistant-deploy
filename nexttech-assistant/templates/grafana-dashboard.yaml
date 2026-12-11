@@ -7,4 +7,4 @@ metadata:
     grafana_dashboard: "1"
 data:
   assistant-api.json: |-
-    {{- .Files.Get "dasboards/assistant-api.json" | nindent 4 }}
+    {{- .Files.Get "dashboards/assistant-api.json" | nindent 4 }}
