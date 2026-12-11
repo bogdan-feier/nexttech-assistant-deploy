@@ -258,9 +258,6 @@ releases:
           metricsGenerator:
             enabled: true
             remoteWriteUrl: http://monitoring-kube-prometheus-prometheus.monitoring.svc:9090/api/v1/write
-            processor:
-              service_graphs:
-                peer_attributes: [peer.service, db.system, server.address]
             storage:
               path: /var/tempo/generator/wal
           overrides:
