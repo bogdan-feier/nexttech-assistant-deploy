@@ -92,6 +92,13 @@ releases:
               uid: loki
               url: http://loki.monitoring.svc:3100
               access: proxy
+              jsonData:
+                derivedFields:
+                  - name: TraceID
+                    matcherRegex: 'trace_id=(\w+)'
+                    datasourceUid: tempo
+                    url: $${__value.raw}
+                    urlDisplayLabel: Open trace in Tempo
             - name: Tempo
               type: tempo
               uid: tempo
@@ -100,6 +107,7 @@ releases:
               jsonData:
                 tracesToLogsV2:
                   datasourceUid: loki
+                  filterByTraceID: true
                   spanStartTimeShift: -1m
                   spanEndTimeShift: 1m
                   tags:
