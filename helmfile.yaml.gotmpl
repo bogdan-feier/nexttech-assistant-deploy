@@ -81,6 +81,7 @@ releases:
     labels:
       tier: observability
     values:
+      - values/monitoring.yaml
       - grafana:
           adminPassword: {{ requiredEnv "GRAFANA_ADMIN_PASSWORD" | quote }}
           additionalDataSources:
@@ -93,6 +94,7 @@ releases:
           prometheusSpec:
             serviceMonitorSelectorNilUsesHelmValues: false
             podMonitorSelectorNilUsesHelmValues: false
+            ruleSelectorNilUsesHelmValues: false
             retention: 3d
         kubeControllerManager:
           enabled: false
