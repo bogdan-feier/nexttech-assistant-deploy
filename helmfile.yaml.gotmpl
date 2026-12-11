@@ -12,6 +12,8 @@ repositories:
     url: https://prometheus-community.github.io/helm-charts
   - name : grafana
     url: https://grafana.github.io/helm-charts
+  - name: grafana-community
+    url: https://grafana-community.github.io/helm-charts
 
 helmDefaults:
   wait: true
@@ -90,6 +92,21 @@ releases:
               uid: loki
               url: http://loki.monitoring.svc:3100
               access: proxy
+            - name: Tempo
+              type: tempo
+              uid: tempo
+              url: http://tempo.monitoring.svc:3200
+              access: proxy
+              jsonData:
+                tracesToLogsV2:
+                  datasourceUid: loki
+                  spanStartTimeShift: -1m
+                  spanEndTimeShift: 1m
+                  tags:
+                    - key: k8s.namespace.name
+                      value: namespace
+                    - key: k8s.container.name
+                      value: container
         prometheus:
           prometheusSpec:
             serviceMonitorSelectorNilUsesHelmValues: false
@@ -209,3 +226,19 @@ releases:
                   url = "http://loki.monitoring.svc:3100/loki/api/v1/push"
                 }
               }
+
+  - name: tempo
+    namespace: monitoring
+    chart: grafana-community/tempo
+    version: 3.2.2
+    labels:
+      tier: observability
+    values:
+      - tempo:
+          reportingEnabled: false
+          retention: 72h
+        persistence:
+          enabled: true
+          size: 5Gi
+        serviceMonitor:
+          enabled: true
