@@ -180,6 +180,7 @@ api:
     OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo.monitoring.svc:4318
     OTEL_SERVICE_NAME: assistant-api
     OTEL_RESOURCE_ATTRIBUTES: k8s.namespace.name=default,k8s.container.name=api
+    OTEL_SEMCONV_STABILITY_OPT_IN: http
 
     # Model downloads
     HF_HUB_DISABLE_XET: "1"
