@@ -17,6 +17,8 @@ repositories:
   - name: argo
     url: ghcr.io/argoproj/argo-helm
     oci: true
+  - name: sealed-secrets
+    url: https://bitnami.github.io/sealed-secrets
 
 helmDefaults:
   wait: true
@@ -44,6 +46,15 @@ releases:
     version: 1.19.2
     labels:
       tier: platform
+  
+  - name: sealed-secrets
+    namespace: kube-system
+    chart: sealed-secrets/sealed-secrets
+    version: 2.22.0
+    labels:
+      tier: platform
+    values:
+      - fullnameOverride: sealed-secrets-controller
 
   - name: mailpit
     namespace: default
@@ -68,7 +79,8 @@ releases:
     values:
       - values/monitoring.yaml
       - grafana:
-          adminPassword: {{ requiredEnv "GRAFANA_ADMIN_PASSWORD" | quote }}
+          admin:
+            existingSecret: grafana-admin
           additionalDataSources:
             - name: Loki
               type: loki
