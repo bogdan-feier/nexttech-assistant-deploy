@@ -1,4 +1,7 @@
+SHELL := /bin/bash -o pipefail
 CLUSTER := nexttech
+SEALED_SECRETS_KEY := $(HOME)/.nexttech/sealed-secrets-key.yaml
+SEAL := kubeseal --format yaml | sed '/creationTimestamp: null/d'
 APP_VERSION := $(shell awk '/^appVersion:/ {gsub(/"/, "", $$2); print $$2}' nexttech-assistant/Chart.yaml)
 IMAGES := nexttech-assistant-svc:${APP_VERSION} nexttech-assistant-ui:${APP_VERSION}
 
@@ -9,30 +12,22 @@ VECTOR_DISTANCE := $(shell awk '$$1 == "EMBEDDINGS__DISTANCE:" {print $$2}' next
 -include .env
 export
 
-.PHONY: up down cluster platform observability infra collection images secrets gitops diff ports
+.PHONY: up down cluster platform gitops observability infra collection images app seal seal-key-backup diff ports
 
-up: cluster platform observability infra collection images secrets gitops
+up: cluster platform gitops observability infra collection images app
 
 cluster:
 	kind get clusters | grep -qx $(CLUSTER) || kind create cluster --name $(CLUSTER) --config kind-config.yaml
 	kubectl config use-context kind-$(CLUSTER)
 
 platform:
+	@if [ -f $(SEALED_SECRETS_KEY) ]; then kubectl apply -f $(SEALED_SECRETS_KEY); fi
 	helmfile apply --selector tier=platform
 
 observability:
-	@test -n "$$SLACK_WEBHOOK_URL" || (echo "SLACK_WEBHOOK_URL is empty: add it to .env" && exit 1)
-	kubectl create namespace monitoring --dry-run=client -o yaml | kubectl apply -f -
-	kubectl -n monitoring create secret generic alertmanager-slack \
-		--from-literal=webhook-url="$$SLACK_WEBHOOK_URL" \
-		--dry-run=client -o yaml | kubectl apply -f -
 	helmfile apply --selector tier=observability
 
 infra:
-	@test -n "$$DB_PASSWORD" || (echo "DB_PASSWORD is empty: cp .env.example .env and fill it in" && exit 1)
-	kubectl create secret generic assistant-db-app --type=kubernetes.io/basic-auth \
-		--from-literal=username=assistant --from-literal=password="$$DB_PASSWORD" \
-		--dry-run=client -o yaml | kubectl apply -f -
 	kubectl apply -f infra/
 	kubectl wait --for=condition=Ready clusters.postgresql.cnpg.io/assistant-db --timeout=10m
 
@@ -50,26 +45,53 @@ collection:
 images:
 	kind load docker-image $(IMAGES) --name $(CLUSTER)
 
-secrets:
+gitops:
+	kubectl create namespace monitoring --dry-run=client -o yaml | kubectl apply -f -
+	helmfile apply --selector tier=gitops
+	kubectl apply -f argocd/secrets.yaml
+	kubectl -n default wait --for=create --timeout=5m secret/assistant-db-app \
+		secret/assistant-nexttech-assistant-api-secret secret/assistant-nexttech-assistant-migrate
+	kubectl -n monitoring wait --for=create --timeout=5m secret/alertmanager-slack secret/grafana-admin
+
+app:
+	kubectl apply -f argocd/assistant.yaml
+
+seal:
 	@test -n "$$DB_PASSWORD" || (echo "DB_PASSWORD is empty: cp .env.example .env and fill it in" && exit 1)
-	kubectl create secret generic assistant-nexttech-assistant-api-secret \
+	@test -n "$$SLACK_WEBHOOK_URL" || (echo "SLACK_WEBHOOK_URL is empty: add it to .env" && exit 1)
+	@mkdir -p secrets
+	kubectl -n default create secret generic assistant-nexttech-assistant-api-secret \
 		--from-literal=DATABASE__URL="postgresql+asyncpg://assistant:$$DB_PASSWORD@assistant-db-rw:5432/assistant" \
 		--from-literal=DATABASE__PASSWORD="$$DB_PASSWORD" \
 		--from-literal=JWT__SECRET_KEY="$$JWT_SECRET_KEY" \
 		--from-literal=SSO__CLIENT_SECRET="$$SSO_CLIENT_SECRET" \
 		--from-literal=TICKET_AGENT__TICKETING_SERVICE_API_KEY="$${TICKETING_API_KEY:-placeholder}" \
 		--from-literal=SMTP__PASSWORD="$$SMTP_PASSWORD" \
-		--dry-run=client -o yaml | kubectl apply -f -
-	kubectl create secret generic assistant-nexttech-assistant-migrate \
+		--dry-run=client -o yaml | $(SEAL) > secrets/api.yaml
+	kubectl -n default create secret generic assistant-nexttech-assistant-migrate \
 		--from-literal=DATABASE__URL="postgresql+asyncpg://assistant:$$DB_PASSWORD@assistant-db-rw:5432/assistant" \
 		--from-literal=INITIAL_ADMIN_EMAIL="$$ADMIN_EMAIL" \
 		--from-literal=INITIAL_ADMIN_FULL_NAME="$$ADMIN_FULL_NAME" \
 		--from-literal=INITIAL_ADMIN_PASSWORD="$$ADMIN_PASSWORD" \
-		--dry-run=client -o yaml | kubectl apply -f -
+		--dry-run=client -o yaml | $(SEAL) > secrets/migrate.yaml
+	kubectl -n default create secret generic assistant-db-app --type=kubernetes.io/basic-auth \
+		--from-literal=username=assistant --from-literal=password="$$DB_PASSWORD" \
+		--dry-run=client -o yaml | $(SEAL) > secrets/db-app.yaml
+	kubectl -n monitoring create secret generic alertmanager-slack \
+		--from-literal=webhook-url="$$SLACK_WEBHOOK_URL" \
+		--dry-run=client -o yaml | $(SEAL) > secrets/alertmanager-slack.yaml
+	kubectl -n monitoring create secret generic grafana-admin \
+		--from-literal=admin-user=admin --from-literal=admin-password="$$GRAFANA_ADMIN_PASSWORD" \
+		--dry-run=client -o yaml | $(SEAL) > secrets/grafana-admin.yaml
+	@$(MAKE) --no-print-directory seal-key-backup
 
-gitops:
-	helmfile apply --selector tier=gitops
-	kubectl apply -f argocd/
+seal-key-backup:
+	@kubectl -n kube-system get secret -l sealedsecrets.bitnami.com/sealed-secrets-key -o name | grep -q . \
+		|| (echo "No sealing keys found: is the sealed-secrets controller running?" && exit 1)
+	@mkdir -p $(dir $(SEALED_SECRETS_KEY))
+	kubectl -n kube-system get secret -l sealedsecrets.bitnami.com/sealed-secrets-key -o yaml > $(SEALED_SECRETS_KEY)
+	@chmod 600 $(SEALED_SECRETS_KEY)
+	@echo "Sealing keys saved to $(SEALED_SECRETS_KEY): keep this file out of Git"
 
 diff:
 	helmfile diff
