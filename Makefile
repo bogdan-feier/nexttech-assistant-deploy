@@ -9,7 +9,7 @@ VECTOR_DISTANCE := $(shell awk '$$1 == "EMBEDDINGS__DISTANCE:" {print $$2}' next
 -include .env
 export
 
-.PHONY: up down cluster platform observability infra collection images secrets gitops diff
+.PHONY: up down cluster platform observability infra collection images secrets gitops diff ports
 
 up: cluster platform observability infra collection images secrets gitops
 
@@ -76,3 +76,6 @@ diff:
 
 down:
 	kind delete cluster --name $(CLUSTER)
+
+ports:
+	@scripts/ports.sh
