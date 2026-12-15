@@ -9,9 +9,9 @@ VECTOR_DISTANCE := $(shell awk '$$1 == "EMBEDDINGS__DISTANCE:" {print $$2}' next
 -include .env
 export
 
-.PHONY: up down cluster platform observability infra collection images app diff
+.PHONY: up down cluster platform observability infra collection images secrets gitops diff
 
-up: cluster platform observability infra collection images app
+up: cluster platform observability infra collection images secrets gitops
 
 cluster:
 	kind get clusters | grep -qx $(CLUSTER) || kind create cluster --name $(CLUSTER) --config kind-config.yaml
@@ -50,8 +50,26 @@ collection:
 images:
 	kind load docker-image $(IMAGES) --name $(CLUSTER)
 
-app:
-	helmfile apply --selector tier=app
+secrets:
+	@test -n "$$DB_PASSWORD" || (echo "DB_PASSWORD is empty: cp .env.example .env and fill it in" && exit 1)
+	kubectl create secret generic assistant-nexttech-assistant-api-secret \
+		--from-literal=DATABASE__URL="postgresql+asyncpg://assistant:$$DB_PASSWORD@assistant-db-rw:5432/assistant" \
+		--from-literal=DATABASE__PASSWORD="$$DB_PASSWORD" \
+		--from-literal=JWT__SECRET_KEY="$$JWT_SECRET_KEY" \
+		--from-literal=SSO__CLIENT_SECRET="$$SSO_CLIENT_SECRET" \
+		--from-literal=TICKET_AGENT__TICKETING_SERVICE_API_KEY="$${TICKETING_API_KEY:-placeholder}" \
+		--from-literal=SMTP__PASSWORD="$$SMTP_PASSWORD" \
+		--dry-run=client -o yaml | kubectl apply -f -
+	kubectl create secret generic assistant-nexttech-assistant-migrate \
+		--from-literal=DATABASE__URL="postgresql+asyncpg://assistant:$$DB_PASSWORD@assistant-db-rw:5432/assistant" \
+		--from-literal=INITIAL_ADMIN_EMAIL="$$ADMIN_EMAIL" \
+		--from-literal=INITIAL_ADMIN_FULL_NAME="$$ADMIN_FULL_NAME" \
+		--from-literal=INITIAL_ADMIN_PASSWORD="$$ADMIN_PASSWORD" \
+		--dry-run=client -o yaml | kubectl apply -f -
+
+gitops:
+	helmfile apply --selector tier=gitops
+	kubectl apply -f argocd/
 
 diff:
 	helmfile diff

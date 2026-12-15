@@ -14,6 +14,9 @@ repositories:
     url: https://grafana.github.io/helm-charts
   - name: grafana-community
     url: https://grafana-community.github.io/helm-charts
+  - name: argo
+    url: ghcr.io/argoproj/argo-helm
+    oci: true
 
 helmDefaults:
   wait: true
@@ -54,26 +57,6 @@ releases:
             value: "true"
           - name: MP_SMTP_AUTH_ALLOW_INSECURE
             value: "true"
-
-  - name: assistant
-    namespace: default
-    chart: ./nexttech-assistant
-    labels:
-      tier: app
-    values:
-      - api:
-          secrets:
-            DATABASE__URL: "postgresql+asyncpg://assistant:{{ requiredEnv "DB_PASSWORD" }}@assistant-db-rw:5432/assistant"
-            DATABASE__PASSWORD: {{ requiredEnv "DB_PASSWORD" | quote }}
-            JWT__SECRET_KEY: {{ requiredEnv "JWT_SECRET_KEY" | quote }}
-            SSO__CLIENT_SECRET: {{ requiredEnv "SSO_CLIENT_SECRET" | quote }}
-            TICKET_AGENT__TICKETING_SERVICE_API_KEY: {{ env "TICKETING_API_KEY" | default "placeholder" | quote }}
-            SMTP__PASSWORD: {{ env "SMTP_PASSWORD" | default "" | quote }}
-        migration:
-          secrets:
-            INITIAL_ADMIN_EMAIL: {{ requiredEnv "ADMIN_EMAIL" | quote }}
-            INITIAL_ADMIN_FULL_NAME: {{ requiredEnv "ADMIN_FULL_NAME" | quote }}
-            INITIAL_ADMIN_PASSWORD: {{ requiredEnv "ADMIN_PASSWORD" | quote }}
 
   - name: monitoring
     namespace: monitoring
@@ -269,3 +252,24 @@ releases:
           size: 5Gi
         serviceMonitor:
           enabled: true
+  
+  - name: argocd
+    namespace: argocd
+    chart: argo/argo-cd
+    version: 10.20.12
+    labels:
+      tier: gitops
+    values:
+      - configs:
+          params:
+            server.insecure: true
+        dex:
+          enabled: false
+        notifications:
+          enabled: false
+        controller:
+          metrics:
+            enabled: true
+            serviceMonitor:
+              enabled: true
+        

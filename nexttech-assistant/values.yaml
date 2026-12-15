@@ -1,3 +1,5 @@
+createSecrets: true
+
 nameOverride: ""
 fullnameOverride: ""
 
