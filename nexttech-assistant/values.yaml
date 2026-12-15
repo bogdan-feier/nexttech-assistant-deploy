@@ -207,7 +207,7 @@ migration:
     INITIAL_ADMIN_PASSWORD: ""
 
 ui:
-  replicaCount: 2
+  replicaCount: 1
   image:
     repository: nexttech-assistant-ui
     tag: ""
