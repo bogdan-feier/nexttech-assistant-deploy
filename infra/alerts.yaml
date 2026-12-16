@@ -73,3 +73,26 @@ spec:
           annotations:
             summary: Chat answers are failing fast enough to use 5% of the monthly error budget in 6 hours
             description: '{{ $value | humanizePercentage }} of chat turns failed in the last 6 hours (the SLO allows 1%).'
+
+    - name: assistant-db-backup
+      rules:
+        - alert: AssistantDbBackupTooOld
+          expr: |
+            time() - max(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="default"}) > 26 * 3600
+            or absent(barman_cloud_cloudnative_pg_io_last_available_backup_timestamp{namespace="default"})
+          for: 1h
+          labels:
+            severity: critical
+          annotations:
+            summary: The database has no backup from the last 26 hours
+            description: The nightly backup to S3 is missing or failing. Check kubectl get backups and the plugin-barman-cloud sidecar logs.
+        - alert: AssistantDbWalArchivingFailing
+          expr: |
+            cnpg_pg_stat_archiver_last_failed_time{namespace="default"}
+              > cnpg_pg_stat_archiver_last_archived_time{namespace="default"}
+          for: 10m
+          labels:
+            severity: critical
+          annotations:
+            summary: Postgres can't copy its change log (WAL) to S3
+            description: Point-in-time recovery has stopped working and WAL files are piling up on the database disk. Check the plugin-barman-cloud sidecar logs.

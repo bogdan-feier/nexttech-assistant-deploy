@@ -21,7 +21,8 @@ cluster:
 	kubectl config use-context kind-$(CLUSTER)
 
 platform:
-	@if [ -f $(SEALED_SECRETS_KEY) ]; then kubectl apply -f $(SEALED_SECRETS_KEY); fi
+	@if [ -f $(SEALED_SECRETS_KEY) ] && ! kubectl -n kube-system get secret -l sealedsecrets.bitnami.com/sealed-secrets-key -o name | grep -q .; then \
+		kubectl apply -f $(SEALED_SECRETS_KEY); fi
 	helmfile apply --selector tier=platform
 
 observability:
@@ -50,7 +51,7 @@ gitops:
 	helmfile apply --selector tier=gitops
 	kubectl apply -f argocd/secrets.yaml
 	kubectl -n default wait --for=create --timeout=5m secret/assistant-db-app \
-		secret/assistant-nexttech-assistant-api-secret secret/assistant-nexttech-assistant-migrate
+		secret/assistant-nexttech-assistant-api-secret secret/assistant-nexttech-assistant-migrate secret/assistant-db-backup-s3
 	kubectl -n monitoring wait --for=create --timeout=5m secret/alertmanager-slack secret/grafana-admin
 
 app:
@@ -59,6 +60,7 @@ app:
 seal:
 	@test -n "$$DB_PASSWORD" || (echo "DB_PASSWORD is empty: cp .env.example .env and fill it in" && exit 1)
 	@test -n "$$SLACK_WEBHOOK_URL" || (echo "SLACK_WEBHOOK_URL is empty: add it to .env" && exit 1)
+	@test -n "$$BACKUP_ACCESS_KEY_ID" || (echo "BACKUP_ACCESS_KEY_ID is empty: add the backup user's AWS keys to .env" && exit 1)
 	@mkdir -p secrets
 	kubectl -n default create secret generic assistant-nexttech-assistant-api-secret \
 		--from-literal=DATABASE__URL="postgresql+asyncpg://assistant:$$DB_PASSWORD@assistant-db-rw:5432/assistant" \
@@ -83,6 +85,11 @@ seal:
 	kubectl -n monitoring create secret generic grafana-admin \
 		--from-literal=admin-user=admin --from-literal=admin-password="$$GRAFANA_ADMIN_PASSWORD" \
 		--dry-run=client -o yaml | $(SEAL) > secrets/grafana-admin.yaml
+	kubectl -n default create secret generic assistant-db-backup-s3 \
+		--from-literal=ACCESS_KEY_ID="$$BACKUP_ACCESS_KEY_ID" \
+		--from-literal=ACCESS_SECRET_KEY="$$BACKUP_SECRET_ACCESS_KEY" \
+		--from-literal=REGION="$$BACKUP_REGION" \
+		--dry-run=client -o yaml | $(SEAL) > secrets/db-backup-s3.yaml
 	@$(MAKE) --no-print-directory seal-key-backup
 
 seal-key-backup:

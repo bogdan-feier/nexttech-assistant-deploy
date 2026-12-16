@@ -1,0 +1,38 @@
+apiVersion: barmancloud.cnpg.io/v1
+kind: ObjectStore
+metadata:
+  name: assistant-db-backup
+  namespace: default
+spec:
+  retentionPolicy: 14d
+  configuration:
+    destinationPath: s3://nexttech-assistant-7k3q/
+    s3Credentials:
+      accessKeyId:
+        name: assistant-db-backup-s3
+        key: ACCESS_KEY_ID
+      secretAccessKey:
+        name: assistant-db-backup-s3
+        key: ACCESS_SECRET_KEY
+      region:
+        name: assistant-db-backup-s3
+        key: REGION
+    wal:
+      compression: gzip
+    data:
+      compression: gzip
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: assistant-db-nightly
+  namespace: default
+spec:
+  schedule: "0 0 2 * * *"
+  immediate: true
+  backupOwnerReference: self
+  cluster:
+    name: assistant-db
+  method: plugin
+  pluginConfiguration:
+    name: barman-cloud.cloudnative-pg.io
