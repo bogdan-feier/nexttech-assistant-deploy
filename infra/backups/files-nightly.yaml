@@ -1,0 +1,95 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: assistant-files-backup
+  namespace: default
+spec:
+  schedule: "30 2 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 1800
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: assistant-files-backup
+        spec:
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 10001
+            runAsGroup: 10001
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: backup
+              image: amazon/aws-cli:2.44.1
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  set -eu
+                  dest="$DEST/$(date -u +%Y-%m-%dT%H%MZ)"
+                  echo "Copying documents to $dest/documents/"
+                  aws s3 cp /documents "$dest/documents/" --recursive --only-show-errors
+                  collections=$(curl -sfS "$QDRANT/collections" | grep -o '"name":"[^"]*"' | cut -d'"' -f4)
+                  for c in $collections; do
+                    echo "Snapshotting Qdrant collection $c"
+                    snap=$(curl -sfS -X POST "$QDRANT/collections/$c/snapshots?wait=true")
+                    name=$(echo "$snap" | grep -o '"name":"[^"]*"' | cut -d'"' -f4)
+                    sum=$(echo "$snap" | grep -o '"checksum":"[^"]*"' | cut -d'"' -f4)
+                    curl -sfS -o "/work/$c.snapshot" "$QDRANT/collections/$c/snapshots/$name"
+                    echo "$sum  /work/$c.snapshot" | sha256sum -c -
+                    curl -sfS -X DELETE "$QDRANT/collections/$c/snapshots/$name" > /dev/null
+                    aws s3 cp "/work/$c.snapshot" "$dest/qdrant/$c.snapshot" --only-show-errors
+                  done
+                  echo "Backup complete: $dest"
+              env:
+                - name: DEST
+                  value: s3://nexttech-assistant-7k3q/files
+                - name: QDRANT
+                  value: http://qdrant:6333
+                - name: HOME
+                  value: /work
+                - name: AWS_ACCESS_KEY_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: assistant-db-backup-s3
+                      key: ACCESS_KEY_ID
+                - name: AWS_SECRET_ACCESS_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: assistant-db-backup-s3
+                      key: ACCESS_SECRET_KEY
+                - name: AWS_DEFAULT_REGION
+                  valueFrom:
+                    secretKeyRef:
+                      name: assistant-db-backup-s3
+                      key: REGION
+              resources:
+                requests:
+                  cpu: 50m
+                  memory: 128Mi
+                limits:
+                  memory: 512Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              volumeMounts:
+                - name: documents
+                  mountPath: /documents
+                  readOnly: true
+                - name: work
+                  mountPath: /work
+          volumes:
+            - name: documents
+              persistentVolumeClaim:
+                claimName: assistant-documents
+                readOnly: true
+            - name: work
+              emptyDir: {}

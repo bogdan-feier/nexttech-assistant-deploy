@@ -31,6 +31,7 @@ observability:
 infra:
 	kubectl apply -f infra/
 	kubectl wait --for=condition=Ready clusters.postgresql.cnpg.io/assistant-db --timeout=10m
+	kubectl apply -f infra/backups/
 
 collection:
 	@kubectl port-forward svc/qdrant 16333:6333 >/dev/null & pf=$$!; trap 'kill $$pf' EXIT; \

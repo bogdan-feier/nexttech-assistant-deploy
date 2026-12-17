@@ -1,0 +1,79 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: assistant-files-restore-test
+  namespace: default
+  labels:
+    app.kubernetes.io/name: assistant-files-backup
+spec:
+  restartPolicy: Never
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    seccompProfile:
+      type: RuntimeDefault
+  containers:
+    - name: drill
+      image: amazon/aws-cli:2.44.1
+      command: ["/bin/sh", "-c"]
+      args:
+        - |
+          set -eu
+          latest=$(aws s3 ls "$DEST/" | awk '{print $2}' | sort | tail -1)
+          src="$DEST/$latest"
+          echo "Restoring from $src"
+          aws s3 cp "${src}documents/" /work/documents/ --recursive --only-show-errors
+          live=$(cd /documents && find . -type f -exec sha256sum {} + | sort)
+          restored=$(cd /work/documents && find . -type f -exec sha256sum {} + | sort)
+          if [ "$live" = "$restored" ]; then echo "Documents: all $(echo "$live" | grep -c .) files match"; else echo "Documents: DIFFERENT"; fi
+          aws s3 cp "${src}qdrant/assistant_documents.snapshot" /work/q.snapshot --only-show-errors
+          curl -sfS -X POST "$QDRANT/collections/restore_test/snapshots/upload?wait=true" -F "snapshot=@/work/q.snapshot" > /dev/null
+          echo "Qdrant points: live $(curl -sfS "$QDRANT/collections/assistant_documents" | grep -o '"points_count":[0-9]*' | cut -d: -f2), restored $(curl -sfS "$QDRANT/collections/restore_test" | grep -o '"points_count":[0-9]*' | cut -d: -f2)"
+          curl -sfS -X DELETE "$QDRANT/collections/restore_test" > /dev/null
+          echo "Test collection deleted"
+      env:
+        - name: DEST
+          value: s3://nexttech-assistant-7k3q/files
+        - name: QDRANT
+          value: http://qdrant:6333
+        - name: HOME
+          value: /work
+        - name: AWS_ACCESS_KEY_ID
+          valueFrom:
+            secretKeyRef:
+              name: assistant-db-backup-s3
+              key: ACCESS_KEY_ID
+        - name: AWS_SECRET_ACCESS_KEY
+          valueFrom:
+            secretKeyRef:
+              name: assistant-db-backup-s3
+              key: ACCESS_SECRET_KEY
+        - name: AWS_DEFAULT_REGION
+          valueFrom:
+            secretKeyRef:
+              name: assistant-db-backup-s3
+              key: REGION
+      resources:
+        requests:
+          cpu: 50m
+          memory: 128Mi
+        limits:
+          memory: 512Mi
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities:
+          drop: [ALL]
+      volumeMounts:
+        - name: documents
+          mountPath: /documents
+          readOnly: true
+        - name: work
+          mountPath: /work
+  volumes:
+    - name: documents
+      persistentVolumeClaim:
+        claimName: assistant-documents
+        readOnly: true
+    - name: work
+      emptyDir: {}
