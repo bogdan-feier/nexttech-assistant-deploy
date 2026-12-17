@@ -10,6 +10,11 @@ spec:
       envoyService:
         type: ClusterIP
       envoyDeployment:
+        strategy:
+          type: RollingUpdate
+          rollingUpdate:
+            maxSurge: 0
+            maxUnavailable: 1
         patch:
           type: StrategicMerge
           value:
