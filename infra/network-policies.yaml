@@ -67,6 +67,13 @@ spec:
         - port: 6333
           protocol: TCP
     - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: assistant-files-backup
+      ports:
+        - port: 6333
+          protocol: TCP
+    - from:
         - namespaceSelector:
             matchLabels:
               kubernetes.io/metadata.name: monitoring
