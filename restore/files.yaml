@@ -1,0 +1,85 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: assistant-files-restore
+  namespace: default
+spec:
+  backoffLimit: 0
+  ttlSecondsAfterFinished: 86400
+  activeDeadlineSeconds: 1800
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: assistant-files-backup
+    spec:
+      restartPolicy: Never
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: restore
+          image: amazon/aws-cli:2.44.1
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              latest=$(aws s3 ls "$SOURCE/" | awk '{print $2}' | sort | tail -1)
+              src="$SOURCE/$latest"
+              echo "Restoring from $src"
+              aws s3 cp "${src}documents/" /documents/ --recursive --only-show-errors
+              echo "Documents: $(find /documents -type f | wc -l) files"
+              for f in $(aws s3 ls "${src}qdrant/" | awk '{print $4}'); do
+                c="${f%.snapshot}"
+                aws s3 cp "${src}qdrant/$f" "/work/$f" --only-show-errors
+                curl -sfS -X POST "$QDRANT/collections/$c/snapshots/upload?wait=true&priority=snapshot" -F "snapshot=@/work/$f" > /dev/null
+                echo "Qdrant $c: $(curl -sfS "$QDRANT/collections/$c" | grep -o '"points_count":[0-9]*' | cut -d: -f2) points"
+              done
+          env:
+            - name: SOURCE
+              value: s3://nexttech-assistant-7k3q/files
+            - name: QDRANT
+              value: http://qdrant:6333
+            - name: HOME
+              value: /work
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: assistant-db-backup-s3
+                  key: ACCESS_KEY_ID
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: assistant-db-backup-s3
+                  key: ACCESS_SECRET_KEY
+            - name: AWS_DEFAULT_REGION
+              valueFrom:
+                secretKeyRef:
+                  name: assistant-db-backup-s3
+                  key: REGION
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: documents
+              mountPath: /documents
+            - name: work
+              mountPath: /work
+      volumes:
+        - name: documents
+          persistentVolumeClaim:
+            claimName: assistant-documents
+        - name: work
+          emptyDir: {}

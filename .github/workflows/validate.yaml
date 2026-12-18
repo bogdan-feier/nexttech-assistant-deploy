@@ -41,8 +41,8 @@ jobs:
       - name: Validate the rendered chart
         run: kubeconform -strict -summary -schema-location default -schema-location "$CRD_SCHEMAS" rendered/
 
-      - name: Validate infra, Argo CD applications, sealed secrets and drills
-        run: kubeconform -strict -summary -schema-location default -schema-location "$CRD_SCHEMAS" infra/ argocd/ secrets/ drills/
+      - name: Validate infra, Argo CD applications, sealed secrets, dills and restore
+        run: kubeconform -strict -summary -schema-location default -schema-location "$CRD_SCHEMAS" infra/ argocd/ secrets/ drills/ restore/
 
       - name: Check Kubernetes best practices
         uses: stackrox/kube-linter-action@87802a2f4e01abebb3ee3c67a3002fea71f6eae5 # v1.0.7
