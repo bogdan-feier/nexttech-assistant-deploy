@@ -12,9 +12,18 @@ spec:
       isWALArchiver: true
       parameters:
         barmanObjectName: assistant-db-backup
+        serverName: assistant-db-2
   bootstrap:
-    initdb:
+    recovery:
+      source: assistant-db
       database: assistant
       owner: assistant
       secret:
         name: assistant-db-app
+  externalClusters:
+    - name: assistant-db
+      plugin:
+        name: barman-cloud.cloudnative-pg.io
+        parameters:
+          barmanObjectName: assistant-db-backup
+          serverName: assistant-db

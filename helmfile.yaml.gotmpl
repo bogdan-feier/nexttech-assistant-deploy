@@ -267,8 +267,11 @@ releases:
     namespace: monitoring
     chart: grafana-community/tempo
     version: 3.2.2
+    disableValidationOnInstall: true
     labels:
       tier: observability
+    needs:
+      - monitoring/monitoring
     values:
       - tempo:
           reportingEnabled: false

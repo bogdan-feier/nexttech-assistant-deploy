@@ -51,9 +51,10 @@ gitops:
 	kubectl create namespace monitoring --dry-run=client -o yaml | kubectl apply -f -
 	helmfile apply --selector tier=gitops
 	kubectl apply -f argocd/secrets.yaml
-	kubectl -n default wait --for=create --timeout=5m secret/assistant-db-app \
-		secret/assistant-nexttech-assistant-api-secret secret/assistant-nexttech-assistant-migrate secret/assistant-db-backup-s3
-	kubectl -n monitoring wait --for=create --timeout=5m secret/alertmanager-slack secret/grafana-admin
+	for s in assistant-db-app assistant-nexttech-assistant-api-secret assistant-nexttech-assistant-migrate assistant-db-backup-s3; do \
+		kubectl -n default wait --for=create --timeout=5m secret/$$s || exit 1; done
+	for s in alertmanager-slack grafana-admin; do \
+		kubectl -n monitoring wait --for=create --timeout=5m secret/$$s || exit 1; done
 
 app:
 	kubectl apply -f argocd/assistant.yaml
