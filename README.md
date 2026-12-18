@@ -12,10 +12,10 @@ Runs the NextTech Assistant on a local kind cluster.
 ## Start
 
 ```bash
-caffeinate -i make up
+make up
 ```
 
-`caffeinate` keeps the Mac awake: if it sleeps during the install, Helm stops waiting and `make up` fails. On a new cluster the API's first start downloads its AI models, so `make up` can take 15–20 minutes. Later starts reuse them.
+On a new cluster the API's first start downloads its AI models, so `make up` can take 15–20 minutes. Later starts reuse them.
 
 helmfile installs the platform and monitoring charts. The app itself is deployed by Argo CD from the `nexttech-assistant/` chart on `main`, so a change to the chart goes live once it's merged.
 
@@ -63,7 +63,7 @@ kubectl delete -f drills/files-restore.yaml
 
 ```bash
 make down
-caffeinate -i make up
+make up
 kubectl apply -f restore/files.yaml
 ```
 
