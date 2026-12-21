@@ -12,7 +12,7 @@ VECTOR_DISTANCE := $(shell awk '$$1 == "EMBEDDINGS__DISTANCE:" {print $$2}' next
 -include .env
 export
 
-.PHONY: up down cluster platform gitops observability infra collection images app seal seal-key-backup diff ports loadtest
+.PHONY: up down cluster platform gitops observability infra collection images app seal seal-key-backup diff ports loadtest backup
 
 up: cluster platform gitops observability infra collection images app
 
@@ -110,6 +110,9 @@ down:
 
 ports:
 	@scripts/ports.sh
+
+backup:
+	@scripts/backup.sh
 
 K6_ARGS ?= --iterations 1
 loadtest:
