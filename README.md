@@ -49,7 +49,7 @@ Backups go to the S3 bucket `nexttech-assistant-7k3q` (eu-central-1), using the 
 - Postgres: the Barman Cloud plugin archives the WAL as it's written and takes a full backup every night at 02:00 UTC. Backups are kept for 14 days.
 - Documents and Qdrant: a CronJob copies the documents and a snapshot of each Qdrant collection to `files/` at 02:30 UTC. An S3 lifecycle rule deletes them after 14 days.
 
-If the Mac is asleep at that time, the backups run when it wakes up. Alerts fire if a backup is more than 26 hours old or WAL archiving fails.
+The schedules only count time while the Mac is awake, so on a laptop they can run days late. Alerts fire if a backup is more than 26 hours old or WAL archiving fails; `make backup` then takes both backups straight away.
 
 To check that the latest files backup can be restored, without touching the live data:
 
