@@ -71,6 +71,17 @@ kubectl apply -f restore/files.yaml
 
 Each rebuilt database has to archive to a new S3 folder. In `infra/postgres.yaml`, `externalClusters` names the folder to restore from and the plugin's `serverName` the folder to write to. Before the next rebuild, move both up by one: restore from `assistant-db-2`, write to `assistant-db-3`.
 
+## Load test
+
+```bash
+make loadtest                                  # one user, one round
+make loadtest K6_ARGS="--vus 3 --duration 10m"
+```
+
+`loadtest/chat.js` uses the app like an employee: it starts a conversation, asks a follow-up and lists the conversations. `scripts/loadtest.sh` adds a test employee to the database for the run, signs its login cookie with the API's JWT key and runs k6 in Docker; the employee and its conversations are deleted afterwards. The run fails if more than 1% of the checks fail or if 95% of the chat answers take longer than 60 seconds, the same limits as the alerts.
+
+Every answer comes from Ollama, so it has to be running, and with more than a few users the test mostly shows how fast Ollama is. Watch Grafana while it runs.
+
 ## CI and updates
 
 Every pull request runs `.github/workflows/validate.yaml`: yamllint, helm lint, kubeconform on everything that gets applied, kube-linter and a helmfile render. Renovate opens pull requests for new chart and image versions.
